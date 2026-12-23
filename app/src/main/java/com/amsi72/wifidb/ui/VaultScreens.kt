@@ -1,8 +1,10 @@
 package com.amsi72.wifidb.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,47 +19,37 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LightMode
-import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiLock
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,10 +57,12 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,9 +82,11 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.amsi72.wifidb.BuildConfig
@@ -99,8 +95,8 @@ import com.amsi72.wifidb.data.WifiNetwork
 import com.amsi72.wifidb.data.WifiQrParser
 import com.amsi72.wifidb.data.WifiSecurity
 import com.amsi72.wifidb.qr.QrBitmapHelper
+import org.json.JSONObject
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VaultHomeScreen(
     state: WiFiDBUiState,
@@ -119,7 +115,7 @@ fun VaultHomeScreen(
     onLaunchExport: (String) -> Unit,
     onLaunchCreateBackup: (String?) -> Unit,
     onLaunchImportBackup: () -> Unit,
-    onDecryptBackup: (org.json.JSONObject, String) -> Unit,
+    onDecryptBackup: (JSONObject, String) -> Unit,
     onApplyImportedNetworks: (List<WifiNetwork>, Boolean) -> Unit,
     onDismissBackupDialogs: () -> Unit,
     onDismissScannedConfirm: () -> Unit,
@@ -144,7 +140,7 @@ fun VaultHomeScreen(
 
     val filteredNetworks = remember(state.networks, state.searchQuery) {
         val q = state.searchQuery.trim()
-        if (q.isEmpty()) state.networks
+        if (q.isEmpty()) emptyList()
         else state.networks.filter {
             it.ssid.contains(q, ignoreCase = true) || it.notes.contains(q, ignoreCase = true)
         }
@@ -152,124 +148,60 @@ fun VaultHomeScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            CenterAlignedTopAppBar(
-                title = {
-                    Text(
-                        text = if (state.selectedNetwork != null) state.selectedNetwork.ssid else "WiFiDB",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        fontWeight = FontWeight.Bold
-                    )
-                },
-                navigationIcon = {
-                    if (state.selectedNetwork != null) {
-                        IconButton(onClick = { onSelectNetwork(null) }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
-                        }
-                    } else {
-                        Box {
-                            IconButton(onClick = { showMenu = true }) {
-                                Icon(Icons.Default.MoreVert, contentDescription = "Menu")
-                            }
-                            DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Todas as redes (${state.networks.size})") },
-                                    leadingIcon = { Icon(Icons.AutoMirrored.Filled.List, null) },
-                                    onClick = {
-                                        showMenu = false
-                                        showAllNetworksDialog = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Exportar (PDF / TXT / JSON)") },
-                                    leadingIcon = { Icon(Icons.Default.Share, null) },
-                                    onClick = {
-                                        showMenu = false
-                                        showExportDialog = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Backup & Restauração") },
-                                    leadingIcon = { Icon(Icons.Default.Security, null) },
-                                    onClick = {
-                                        showMenu = false
-                                        showBackupMenu = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Segurança & Auto-Bloqueio") },
-                                    leadingIcon = { Icon(Icons.Default.Lock, null) },
-                                    onClick = {
-                                        showMenu = false
-                                        showSecuritySettings = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Alterar senha mestra") },
-                                    leadingIcon = { Icon(Icons.Default.Edit, null) },
-                                    onClick = {
-                                        showMenu = false
-                                        showChangePassDialog = true
-                                    }
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("Excluir tudo", color = MaterialTheme.colorScheme.error) },
-                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                                    onClick = {
-                                        showMenu = false
-                                        showDeleteAllConfirm = true
-                                    }
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Sobre") },
-                                    leadingIcon = { Icon(Icons.Default.Info, null) },
-                                    onClick = {
-                                        showMenu = false
-                                        showAboutDialog = true
-                                    }
-                                )
-                            }
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = onToggleTheme) {
-                        Icon(
-                            imageVector = if (state.darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
-                            contentDescription = "Alternar tema"
-                        )
-                    }
-                    IconButton(onClick = onLockNow) {
-                        Icon(
-                            imageVector = Icons.Default.Lock,
-                            contentDescription = "Bloquear cofre",
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            )
-        },
-        floatingActionButton = {
-            if (state.selectedNetwork == null) {
-                FloatingActionButton(onClick = { showAddChoices = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Adicionar rede")
-                }
-            }
-        }
+        containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .padding(horizontal = 16.dp)
         ) {
             if (state.isBusy) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp)
+                )
             }
 
             if (state.selectedNetwork != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 12.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    CircleOutlinedIconButton(
+                        onClick = { onSelectNetwork(null) },
+                        contentDescription = "Voltar"
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Text(
+                        text = state.selectedNetwork.ssid,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 12.dp),
+                        textAlign = TextAlign.Center
+                    )
+                    HighlightedLockButton(
+                        darkTheme = state.darkTheme,
+                        size = 38.dp,
+                        onClick = onLockNow
+                    )
+                }
+
                 NetworkDetailView(
+                    darkTheme = state.darkTheme,
                     network = state.selectedNetwork,
                     onCopyPassword = { onCopyPassword(state.selectedNetwork) },
                     onShare = { onShareNetwork(state.selectedNetwork) },
@@ -277,81 +209,174 @@ fun VaultHomeScreen(
                         editingNetwork = state.selectedNetwork
                         showEditForm = true
                     },
-                    onDelete = { pendingDeleteNetwork = state.selectedNetwork }
+                    onDelete = { pendingDeleteNetwork = state.selectedNetwork },
+                    onBack = { onSelectNetwork(null) }
                 )
             } else {
-                Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = onSearchChange,
-                        placeholder = { Text("Pesquisar rede (SSID) ou nota...") },
-                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                        trailingIcon = {
-                            if (state.searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { onSearchChange("") }) {
-                                    Icon(Icons.Default.Close, contentDescription = "Limpar")
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(28.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 8.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                // Topo: botão hambúrguer circular (esq.), logo centralizada, alternância de tema circular (dir.)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 14.dp, bottom = 12.dp)
+                ) {
+                    CircleOutlinedIconButton(
+                        onClick = { showMenu = true },
+                        contentDescription = "Menu de opções",
+                        modifier = Modifier.align(Alignment.TopStart)
                     ) {
-                        Text(
-                            text = "${filteredNetworks.size} ${if (filteredNetworks.size == 1) "rede" else "redes"}",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Icon(
+                            imageVector = Icons.Default.Menu,
+                            contentDescription = "Menu",
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
-                        TextButton(onClick = { showAllNetworksDialog = true }) {
-                            Text("Ver tabela completa")
-                        }
                     }
 
-                    if (filteredNetworks.isEmpty()) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(top = 30.dp, bottom = 8.dp)
+                    ) {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
+                            Icon(
+                                imageVector = Icons.Default.Shield,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                            Icon(
+                                imageVector = Icons.Default.Wifi,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = "WiFiDB",
+                            fontSize = 30.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+
+                    CircleOutlinedIconButton(
+                        onClick = onToggleTheme,
+                        contentDescription = if (state.darkTheme) "Mudar para tema claro" else "Mudar para tema escuro",
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    ) {
+                        Icon(
+                            imageVector = if (state.darkTheme) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = "Alternar tema",
+                            tint = if (state.darkTheme) Color(0xFFFFC107) else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+
+                // Campo de pesquisa em pílula
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = {
+                        Text(
+                            text = "Digite o nome da rede",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    trailingIcon = {
+                        if (state.searchQuery.isNotEmpty()) {
+                            IconButton(onClick = { onSearchChange("") }) {
                                 Icon(
-                                    imageVector = Icons.Default.Wifi,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(56.dp),
-                                    tint = MaterialTheme.colorScheme.outline
-                                )
-                                Text(
-                                    text = if (state.networks.isEmpty()) {
-                                        "Seu cofre WiFiDB está vazio.\nToque em + para cadastrar ou ler um QR Code."
-                                    } else {
-                                        "Nenhuma rede encontrada para \"${state.searchQuery}\"."
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Limpar pesquisa",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(999.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        focusedContainerColor = MaterialTheme.colorScheme.surface,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp, bottom = 10.dp)
+                )
+
+                // Botão centralizado "Adicionar Rede"
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    OutlinedButton(
+                        onClick = { showAddChoices = true },
+                        shape = RoundedCornerShape(999.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface
+                        ),
+                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        Text(
+                            text = "Adicionar Rede",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Cadeado circular destacado centralizado logo abaixo de "Adicionar Rede"
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    HighlightedLockButton(
+                        darkTheme = state.darkTheme,
+                        size = 38.dp,
+                        onClick = onLockNow
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                // Resultados da pesquisa
+                if (state.searchQuery.trim().isNotEmpty()) {
+                    if (filteredNetworks.isEmpty()) {
+                        Text(
+                            text = "Nenhuma rede encontrada.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                            textAlign = TextAlign.Center
+                        )
                     } else {
                         LazyColumn(
-                            contentPadding = PaddingValues(bottom = 88.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            contentPadding = PaddingValues(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            items(filteredNetworks, key = { it.id }) { net ->
+                            itemsIndexed(filteredNetworks, key = { _, item -> item.id }) { _, net ->
                                 Card(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(14.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable { onSelectNetwork(net) }
@@ -359,7 +384,7 @@ fun VaultHomeScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Icon(
@@ -367,12 +392,12 @@ fun VaultHomeScreen(
                                             contentDescription = null,
                                             tint = MaterialTheme.colorScheme.primary
                                         )
-                                        Spacer(modifier = Modifier.width(14.dp))
+                                        Spacer(modifier = Modifier.width(12.dp))
                                         Column(modifier = Modifier.weight(1f)) {
                                             Text(
                                                 text = net.ssid,
                                                 style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = FontWeight.SemiBold,
+                                                fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -386,7 +411,11 @@ fun VaultHomeScreen(
                                             )
                                         }
                                         IconButton(onClick = { onCopyPassword(net) }) {
-                                            Icon(Icons.Default.ContentCopy, contentDescription = "Copiar senha")
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = "Copiar senha",
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
                                         }
                                     }
                                 }
@@ -398,59 +427,75 @@ fun VaultHomeScreen(
         }
     }
 
-    if (showAddChoices) {
-        AlertDialog(
-            onDismissRequest = { showAddChoices = false },
-            title = { Text("Adicionar Rede Wi-Fi") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(
-                        onClick = {
-                            showAddChoices = false
-                            editingNetwork = null
-                            showEditForm = true
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.Edit, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Cadastrar manualmente")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            showAddChoices = false
-                            onOpenCameraScanner()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.QrCodeScanner, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Ler QR Code (Câmera)")
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            showAddChoices = false
-                            onOpenGalleryPicker()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Icon(Icons.Default.PhotoLibrary, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("Importar imagem da Galeria")
-                    }
+    // Modal Menu (idêntico à estrutura enviada)
+    if (showMenu) {
+        OptionListPillDialog(
+            title = "Menu",
+            darkTheme = state.darkTheme,
+            options = listOf(
+                "Listar",
+                "Exportar",
+                "Backup",
+                "Alterar senha",
+                "Excluir",
+                "Sobre"
+            ),
+            onLockNow = {
+                showMenu = false
+                onLockNow()
+            },
+            onSelect = { index ->
+                showMenu = false
+                when (index) {
+                    0 -> showAllNetworksDialog = true
+                    1 -> showExportDialog = true
+                    2 -> showBackupMenu = true
+                    3 -> showChangePassDialog = true
+                    4 -> showDeleteAllConfirm = true
+                    5 -> showAboutDialog = true
                 }
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { showAddChoices = false }) { Text("Cancelar") }
-            }
+            onDismiss = { showMenu = false }
+        )
+    }
+
+    if (showAddChoices) {
+        OptionListPillDialog(
+            title = "Adicionar Rede",
+            darkTheme = state.darkTheme,
+            options = listOf(
+                "Cadastrar manualmente",
+                "Ler QR Code (Câmera)",
+                "Galeria (Imagem / Print)"
+            ),
+            onLockNow = {
+                showAddChoices = false
+                onLockNow()
+            },
+            onSelect = { index ->
+                showAddChoices = false
+                when (index) {
+                    0 -> {
+                        editingNetwork = null
+                        showEditForm = true
+                    }
+                    1 -> onOpenCameraScanner()
+                    2 -> onOpenGalleryPicker()
+                }
+            },
+            onDismiss = { showAddChoices = false }
         )
     }
 
     if (showEditForm) {
         NetworkFormDialog(
             initial = editingNetwork,
-            title = if (editingNetwork == null) "Nova Rede Wi-Fi" else "Editar Rede",
+            title = if (editingNetwork == null) "Adicionar Rede" else "Editar rede",
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                showEditForm = false
+                onLockNow()
+            },
             onConfirm = { ssid, sec, pass, hidden, notes ->
                 showEditForm = false
                 onSaveNetwork(editingNetwork?.id, ssid, sec, pass, hidden, notes, false)
@@ -462,7 +507,12 @@ fun VaultHomeScreen(
     if (state.scannedNetworkPendingConfirm != null) {
         NetworkFormDialog(
             initial = state.scannedNetworkPendingConfirm,
-            title = "Confirmar Rede do QR Code",
+            title = "Confirmar rede lida",
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                onDismissScannedConfirm()
+                onLockNow()
+            },
             onConfirm = { ssid, sec, pass, hidden, notes ->
                 onDismissScannedConfirm()
                 onSaveNetwork(null, ssid, sec, pass, hidden, notes, false)
@@ -473,71 +523,90 @@ fun VaultHomeScreen(
 
     if (state.duplicateCandidate != null) {
         val dup = state.duplicateCandidate
-        AlertDialog(
-            onDismissRequest = onDismissDuplicate,
-            title = { Text("Rede já cadastrada") },
-            text = { Text("A rede \"${dup.ssid}\" já existe no cofre. Deseja atualizar os dados existentes?") },
-            confirmButton = {
-                Button(onClick = {
-                    onSaveNetwork(dup.id, dup.ssid, dup.security, dup.password, dup.hidden, dup.notes, true)
-                }) { Text("Atualizar") }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissDuplicate) { Text("Cancelar") }
+        ThemedBorderedDialog(
+            title = "Rede já cadastrada",
+            centerTitle = false,
+            darkTheme = state.darkTheme,
+            onLockNow = onLockNow,
+            onDismiss = onDismissDuplicate,
+            negativeText = "Cancelar",
+            positiveText = "Atualizar",
+            onPositive = {
+                onSaveNetwork(dup.id, dup.ssid, dup.security, dup.password, dup.hidden, dup.notes, true)
             }
-        )
+        ) {
+            Text(
+                text = "A rede \"${dup.ssid}\" já está cadastrada. Deseja atualizar os dados existentes ou cancelar?",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 
     if (pendingDeleteNetwork != null) {
         val target = pendingDeleteNetwork!!
-        AlertDialog(
-            onDismissRequest = { pendingDeleteNetwork = null },
-            title = { Text("Excluir rede") },
-            text = { Text("Deseja excluir \"${target.ssid}\" permanentemente?") },
-            confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    onClick = {
-                        pendingDeleteNetwork = null
-                        onDeleteNetwork(target)
-                    }
-                ) { Text("Excluir") }
+        ThemedBorderedDialog(
+            title = "Excluir rede",
+            centerTitle = false,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                pendingDeleteNetwork = null
+                onLockNow()
             },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteNetwork = null }) { Text("Cancelar") }
+            onDismiss = { pendingDeleteNetwork = null },
+            negativeText = "Cancelar",
+            positiveText = "Excluir",
+            onPositive = {
+                pendingDeleteNetwork = null
+                onDeleteNetwork(target)
             }
-        )
+        ) {
+            Text(
+                text = "Deseja excluir \"${target.ssid}\"?",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 
     if (showDeleteAllConfirm) {
-        AlertDialog(
-            onDismissRequest = { showDeleteAllConfirm = false },
-            title = { Text("Excluir todo o cofre") },
-            text = { Text("Tem certeza que deseja apagar todas as ${state.networks.size} redes salvas?") },
-            confirmButton = {
-                Button(
-                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    onClick = {
-                        showDeleteAllConfirm = false
-                        onDeleteAllNetworks()
-                    }
-                ) { Text("Excluir tudo") }
+        ThemedBorderedDialog(
+            title = "Excluir",
+            centerTitle = false,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                showDeleteAllConfirm = false
+                onLockNow()
             },
-            dismissButton = {
-                TextButton(onClick = { showDeleteAllConfirm = false }) { Text("Cancelar") }
+            onDismiss = { showDeleteAllConfirm = false },
+            negativeText = "Cancelar",
+            positiveText = "Excluir tudo",
+            onPositive = {
+                showDeleteAllConfirm = false
+                onDeleteAllNetworks()
             }
-        )
+        ) {
+            Text(
+                text = "Tem certeza de que deseja apagar todas as ${state.networks.size} redes e senhas salvas neste aplicativo?",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 
     if (showAllNetworksDialog) {
         AllNetworksTableDialog(
             networks = state.networks,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                showAllNetworksDialog = false
+                onLockNow()
+            },
             onSelect = {
                 showAllNetworksDialog = false
                 onSelectNetwork(it)
             },
             onEdit = {
-                showAllNetworksDialog = false
                 editingNetwork = it
                 showEditForm = true
             },
@@ -547,132 +616,146 @@ fun VaultHomeScreen(
     }
 
     if (showExportDialog) {
-        AlertDialog(
-            onDismissRequest = { showExportDialog = false },
-            title = { Text("Exportar Redes") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
-                        onClick = { showExportDialog = false; onLaunchExport("pdf") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Exportar em PDF (.pdf)") }
-                    OutlinedButton(
-                        onClick = { showExportDialog = false; onLaunchExport("txt") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Exportar em Texto (.txt)") }
-                    OutlinedButton(
-                        onClick = { showExportDialog = false; onLaunchExport("json") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Exportar em JSON (.json)") }
+        OptionListPillDialog(
+            title = "Exportar redes",
+            darkTheme = state.darkTheme,
+            options = listOf(
+                "Exportar em PDF (.pdf)",
+                "Exportar em Texto (.txt)",
+                "Exportar em JSON (.json)"
+            ),
+            onLockNow = {
+                showExportDialog = false
+                onLockNow()
+            },
+            onSelect = { index ->
+                showExportDialog = false
+                when (index) {
+                    0 -> onLaunchExport("pdf")
+                    1 -> onLaunchExport("txt")
+                    2 -> onLaunchExport("json")
                 }
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showExportDialog = false }) { Text("Fechar") } }
+            onDismiss = { showExportDialog = false }
         )
     }
 
     if (showBackupMenu) {
-        AlertDialog(
-            onDismissRequest = { showBackupMenu = false },
-            title = { Text("Backup & Restauração") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                        onClick = { showBackupMenu = false; showCreateBackupDialog = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Criar Backup") }
-                    OutlinedButton(
-                        onClick = { showBackupMenu = false; onLaunchImportBackup() },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Importar Backup") }
+        OptionListPillDialog(
+            title = "Backup",
+            darkTheme = state.darkTheme,
+            options = listOf(
+                "Criar backup",
+                "Importar backup"
+            ),
+            onLockNow = {
+                showBackupMenu = false
+                onLockNow()
+            },
+            onSelect = { index ->
+                showBackupMenu = false
+                when (index) {
+                    0 -> showCreateBackupDialog = true
+                    1 -> onLaunchImportBackup()
                 }
             },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = { showBackupMenu = false }) { Text("Cancelar") } }
+            onDismiss = { showBackupMenu = false }
         )
     }
 
     if (showCreateBackupDialog) {
         var backupPass by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = { showCreateBackupDialog = false },
-            title = { Text("Criar Backup") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        "Informe uma senha para criptografar com AES-256-GCM (recomendado), ou deixe em branco para JSON simples.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedTextField(
-                        value = backupPass,
-                        onValueChange = { backupPass = it },
-                        label = { Text("Senha do backup (opcional)") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
+        ThemedBorderedDialog(
+            title = "Criar backup",
+            centerTitle = false,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                showCreateBackupDialog = false
+                onLockNow()
             },
-            confirmButton = {
-                Button(onClick = {
-                    showCreateBackupDialog = false
-                    onLaunchCreateBackup(backupPass.trim().ifEmpty { null })
-                }) { Text("Salvar arquivo") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateBackupDialog = false }) { Text("Cancelar") }
+            onDismiss = { showCreateBackupDialog = false },
+            negativeText = "Cancelar",
+            positiveText = "Salvar arquivo",
+            onPositive = {
+                showCreateBackupDialog = false
+                onLaunchCreateBackup(backupPass.trim().ifEmpty { null })
             }
-        )
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Para criptografar o backup com AES-256-GCM, informe uma senha abaixo.\nDeixe em branco para salvar sem senha.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                PillOutlinedInput(
+                    value = backupPass,
+                    onValueChange = { backupPass = it },
+                    placeholder = "Senha de criptografia (opcional)",
+                    isPassword = true
+                )
+            }
+        }
     }
 
     if (state.pendingEncryptedBackup != null) {
         var decPass by remember { mutableStateOf("") }
-        AlertDialog(
-            onDismissRequest = onDismissBackupDialogs,
-            title = { Text("Backup Criptografado") },
-            text = {
-                OutlinedTextField(
-                    value = decPass,
-                    onValueChange = { decPass = it },
-                    label = { Text("Senha do backup") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    modifier = Modifier.fillMaxWidth()
-                )
+        ThemedBorderedDialog(
+            title = "Backup criptografado",
+            centerTitle = false,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                onDismissBackupDialogs()
+                onLockNow()
             },
-            confirmButton = {
-                Button(onClick = {
-                    onDecryptBackup(state.pendingEncryptedBackup, decPass.trim())
-                }) { Text("Desbloquear") }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissBackupDialogs) { Text("Cancelar") }
+            onDismiss = onDismissBackupDialogs,
+            negativeText = "Cancelar",
+            positiveText = "Desbloquear",
+            onPositive = {
+                onDecryptBackup(state.pendingEncryptedBackup, decPass.trim())
             }
-        )
+        ) {
+            PillOutlinedInput(
+                value = decPass,
+                onValueChange = { decPass = it },
+                placeholder = "Senha do backup",
+                isPassword = true
+            )
+        }
     }
 
     if (state.pendingImportedNetworks != null) {
         val list = state.pendingImportedNetworks
-        AlertDialog(
-            onDismissRequest = onDismissBackupDialogs,
-            title = { Text("Importar ${list.size} redes") },
-            text = { Text("Deseja mesclar com as redes atuais ou substituir toda a base?") },
-            confirmButton = {
-                Button(onClick = { onApplyImportedNetworks(list, false) }) { Text("Mesclar") }
+        ThemedBorderedDialog(
+            title = "Importar ${list.size} redes",
+            centerTitle = false,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                onDismissBackupDialogs()
+                onLockNow()
             },
-            dismissButton = {
-                Row {
-                    TextButton(onClick = { onApplyImportedNetworks(list, true) }) { Text("Substituir tudo") }
-                    TextButton(onClick = onDismissBackupDialogs) { Text("Cancelar") }
-                }
-            }
-        )
+            onDismiss = onDismissBackupDialogs,
+            negativeText = "Substituir tudo",
+            onNegative = { onApplyImportedNetworks(list, true) },
+            positiveText = "Mesclar",
+            onPositive = { onApplyImportedNetworks(list, false) }
+        ) {
+            Text(
+                text = "Como deseja importar as redes do backup?",
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
     }
 
     if (showSecuritySettings) {
         SecuritySettingsDialog(
+            darkTheme = state.darkTheme,
             flagSecure = state.flagSecure,
             autoLockTimeout = state.autoLockTimeout,
+            onLockNow = {
+                showSecuritySettings = false
+                onLockNow()
+            },
             onToggleFlagSecure = onSetFlagSecure,
             onSelectTimeout = onSetAutoLockTimeout,
             onDismiss = { showSecuritySettings = false }
@@ -681,36 +764,331 @@ fun VaultHomeScreen(
 
     if (showChangePassDialog) {
         ChangePasswordDialog(
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                showChangePassDialog = false
+                onLockNow()
+            },
+            onOpenSecuritySettings = {
+                showChangePassDialog = false
+                showSecuritySettings = true
+            },
             onChangePassword = onChangePassword,
             onDismiss = { showChangePassDialog = false }
         )
     }
 
     if (showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutDialog = false },
-            title = { Text("Sobre o WiFiDB") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("WiFiDB v${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Bold)
-                    Text("Cofre offline seguro de redes Wi-Fi com criptografia local via Android Keystore (AES-256-GCM), CameraX e Jetpack Compose.")
-                    Text("© Amsi72", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+        ThemedBorderedDialog(
+            title = "Sobre",
+            centerTitle = true,
+            darkTheme = state.darkTheme,
+            onLockNow = {
+                showAboutDialog = false
+                onLockNow()
             },
-            confirmButton = {
-                Button(onClick = { showAboutDialog = false }) { Text("OK") }
+            onDismiss = { showAboutDialog = false },
+            negativeText = "Segurança",
+            onNegative = {
+                showAboutDialog = false
+                showSecuritySettings = true
+            },
+            positiveText = "OK",
+            onPositive = { showAboutDialog = false }
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                AppLogoBadge()
+                Text("WiFiDB", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Versão ${BuildConfig.VERSION_NAME}",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Text(
+                    text = "Cofre offline seguro com criptografia local via Android Keystore (AES-256-GCM).",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = "Criado por Amsi72 - © Todos os Direitos Reservados",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelMedium,
+                    textAlign = TextAlign.Center
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun CircleOutlinedIconButton(
+    onClick: () -> Unit,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)),
+        modifier = modifier.size(size)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun HighlightedLockButton(
+    darkTheme: Boolean,
+    size: Dp,
+    onClick: () -> Unit
+) {
+    val bgColor = if (darkTheme) Color(0xFFFFC107) else Color(0xFF1565C0)
+    val borderColor = if (darkTheme) Color(0xFFFFEE58) else Color(0xFF64B5F6)
+    val iconTint = if (darkTheme) Color(0xFF121823) else Color.White
+
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = bgColor,
+        border = BorderStroke(1.5.dp, borderColor),
+        modifier = Modifier.size(size)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = Icons.Default.Lock,
+                contentDescription = "Bloquear aplicativo imediatamente",
+                tint = iconTint,
+                modifier = Modifier.size(size * 0.56f)
+            )
+        }
+    }
+}
+
+@Composable
+private fun DialogHeaderWithLock(
+    title: String,
+    centerTitle: Boolean,
+    darkTheme: Boolean,
+    onLockNow: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 12.dp)
+    ) {
+        Text(
+            text = title,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = if (centerTitle) TextAlign.Center else TextAlign.Start,
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.Center)
+                .padding(
+                    start = if (centerTitle) 34.dp else 0.dp,
+                    end = 36.dp
+                )
+        )
+        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+            HighlightedLockButton(darkTheme = darkTheme, size = 28.dp, onClick = onLockNow)
+        }
+    }
+}
+
+@Composable
+private fun PillActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            contentColor = MaterialTheme.colorScheme.onSurface
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
 
 @Composable
+private fun PillOutlinedInput(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    isPassword: Boolean = false,
+    keyboardType: KeyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Text
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant) },
+        singleLine = true,
+        visualTransformation = if (isPassword) PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        shape = RoundedCornerShape(10.dp),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.75f),
+            focusedContainerColor = MaterialTheme.colorScheme.background,
+            unfocusedContainerColor = MaterialTheme.colorScheme.background
+        ),
+        modifier = Modifier.fillMaxWidth()
+    )
+}
+
+@Composable
+private fun OptionListPillDialog(
+    title: String,
+    darkTheme: Boolean,
+    options: List<String>,
+    onLockNow: () -> Unit,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .padding(vertical = 16.dp)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp)) {
+                DialogHeaderWithLock(
+                    title = title,
+                    centerTitle = true,
+                    darkTheme = darkTheme,
+                    onLockNow = onLockNow
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    options.forEachIndexed { index, label ->
+                        PillActionButton(text = label, onClick = { onSelect(index) })
+                    }
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Cancelar",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 15.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemedBorderedDialog(
+    title: String,
+    centerTitle: Boolean,
+    darkTheme: Boolean,
+    onLockNow: () -> Unit,
+    onDismiss: () -> Unit,
+    negativeText: String? = null,
+    onNegative: (() -> Unit)? = null,
+    positiveText: String,
+    onPositive: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+            modifier = Modifier.fillMaxWidth(0.92f)
+        ) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+                DialogHeaderWithLock(
+                    title = title,
+                    centerTitle = centerTitle,
+                    darkTheme = darkTheme,
+                    onLockNow = onLockNow
+                )
+                content()
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (negativeText != null) {
+                        TextButton(
+                            onClick = { onNegative?.invoke() ?: onDismiss() },
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = negativeText,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontSize = 15.sp
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(22.dp)
+                                .background(MaterialTheme.colorScheme.outline.copy(alpha = 0.5f))
+                        )
+                    }
+                    TextButton(
+                        onClick = onPositive,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text(
+                            text = positiveText,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun NetworkDetailView(
+    darkTheme: Boolean,
     network: WifiNetwork,
     onCopyPassword: () -> Unit,
     onShare: () -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onBack: () -> Unit
 ) {
     var showPassword by remember(network.id) { mutableStateOf(false) }
     var qrBitmap by remember(network) { mutableStateOf<Bitmap?>(null) }
@@ -723,16 +1101,17 @@ private fun NetworkDetailView(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Card(
-            shape = RoundedCornerShape(22.dp),
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
-                modifier = Modifier.padding(20.dp),
+                modifier = Modifier.padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -743,9 +1122,10 @@ private fun NetworkDetailView(
                     }
                 }
 
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.4f)),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { onCopyPassword() }
@@ -753,11 +1133,11 @@ private fun NetworkDetailView(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Senha", style = MaterialTheme.typography.labelSmall)
+                            Text("Senha (toque para copiar)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text(
                                 text = when {
                                     network.password.isEmpty() -> "(sem senha)"
@@ -772,12 +1152,17 @@ private fun NetworkDetailView(
                             IconButton(onClick = { showPassword = !showPassword }) {
                                 Icon(
                                     imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                    contentDescription = "Mostrar/Ocultar"
+                                    contentDescription = "Mostrar/Ocultar",
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                         }
                         IconButton(onClick = onCopyPassword) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Copiar")
+                            Icon(
+                                imageVector = Icons.Default.ContentCopy,
+                                contentDescription = "Copiar",
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
                 }
@@ -814,28 +1199,38 @@ private fun NetworkDetailView(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    OutlinedButton(onClick = onShare, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Enviar", maxLines = 1)
-                    }
-                    OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Editar", maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = onDelete,
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Delete, null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Excluir", maxLines = 1)
-                    }
+                    PillMiniActionButton("Compartilhar", onShare, Modifier.weight(1f))
+                    PillMiniActionButton("Editar", onEdit, Modifier.weight(1f))
+                    PillMiniActionButton("Excluir", onDelete, Modifier.weight(1f))
                 }
+
+                PillActionButton(text = "Voltar", onClick = onBack)
             }
         }
+    }
+}
+
+@Composable
+private fun PillMiniActionButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    OutlinedButton(
+        onClick = onClick,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+        modifier = modifier.height(40.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            color = MaterialTheme.colorScheme.onSurface
+        )
     }
 }
 
@@ -843,6 +1238,8 @@ private fun NetworkDetailView(
 private fun NetworkFormDialog(
     initial: WifiNetwork?,
     title: String,
+    darkTheme: Boolean,
+    onLockNow: () -> Unit,
     onConfirm: (String, WifiSecurity, String, Boolean, String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -853,96 +1250,91 @@ private fun NetworkFormDialog(
     var notes by remember { mutableStateOf(initial?.notes ?: "") }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                OutlinedTextField(
-                    value = ssid,
-                    onValueChange = { ssid = it; errorText = null },
-                    label = { Text("Nome da rede (SSID)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+    ThemedBorderedDialog(
+        title = title,
+        centerTitle = false,
+        darkTheme = darkTheme,
+        onLockNow = onLockNow,
+        onDismiss = onDismiss,
+        negativeText = "Cancelar",
+        positiveText = "Salvar",
+        onPositive = {
+            if (ssid.trim().isEmpty()) {
+                errorText = "Informe o nome da rede (SSID)."
+            } else {
+                onConfirm(ssid.trim(), security, password, hidden, notes)
+            }
+        }
+    ) {
+        Column(
+            modifier = Modifier.verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            PillOutlinedInput(
+                value = ssid,
+                onValueChange = { ssid = it; errorText = null },
+                placeholder = "Nome da rede (SSID)"
+            )
+
+            if (security != WifiSecurity.OPEN) {
+                PillOutlinedInput(
+                    value = password,
+                    onValueChange = { password = it },
+                    placeholder = "Senha"
                 )
+            }
 
-                Text("Segurança", style = MaterialTheme.typography.labelMedium)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    WifiSecurity.entries.forEach { sec ->
-                        FilterChip(
-                            selected = security == sec,
-                            onClick = { security = sec },
-                            label = {
-                                Text(
-                                    text = when (sec) {
-                                        WifiSecurity.WPA_WPA2 -> "WPA2"
-                                        WifiSecurity.WPA3 -> "WPA3"
-                                        WifiSecurity.WEP -> "WEP"
-                                        WifiSecurity.OPEN -> "Aberta"
-                                    },
-                                    maxLines = 1
-                                )
-                            }
-                        )
-                    }
-                }
-
-                if (security != WifiSecurity.OPEN) {
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Senha") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                WifiSecurity.entries.forEach { sec ->
+                    FilterChip(
+                        selected = security == sec,
+                        onClick = { security = sec },
+                        label = {
+                            Text(
+                                text = when (sec) {
+                                    WifiSecurity.WPA_WPA2 -> "WPA2"
+                                    WifiSecurity.WPA3 -> "WPA3"
+                                    WifiSecurity.WEP -> "WEP"
+                                    WifiSecurity.OPEN -> "Aberta"
+                                },
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
                     )
                 }
-
-                OutlinedTextField(
-                    value = notes,
-                    onValueChange = { notes = it },
-                    label = { Text("Observações (opcional)") },
-                    maxLines = 2,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Rede oculta (Hidden SSID)")
-                    Switch(checked = hidden, onCheckedChange = { hidden = it })
-                }
-
-                if (errorText != null) {
-                    Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                if (ssid.trim().isEmpty()) {
-                    errorText = "Informe o nome da rede (SSID)."
-                } else {
-                    onConfirm(ssid.trim(), security, password, hidden, notes)
-                }
-            }) { Text("Salvar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+
+            PillOutlinedInput(
+                value = notes,
+                onValueChange = { notes = it },
+                placeholder = "Observações (opcional)"
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Rede oculta (Hidden SSID)", style = MaterialTheme.typography.bodySmall)
+                Switch(checked = hidden, onCheckedChange = { hidden = it })
+            }
+
+            if (errorText != null) {
+                Text(errorText!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
         }
-    )
+    }
 }
 
 @Composable
 private fun AllNetworksTableDialog(
     networks: List<WifiNetwork>,
+    darkTheme: Boolean,
+    onLockNow: () -> Unit,
     onSelect: (WifiNetwork) -> Unit,
     onEdit: (WifiNetwork) -> Unit,
     onDelete: (WifiNetwork) -> Unit,
@@ -955,74 +1347,176 @@ private fun AllNetworksTableDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Card(
-            shape = RoundedCornerShape(20.dp),
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
             modifier = Modifier
                 .fillMaxWidth(0.95f)
-                .height(560.dp)
+                .height(600.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)) {
+                DialogHeaderWithLock(
+                    title = "Todas as redes (${networks.size})",
+                    centerTitle = true,
+                    darkTheme = darkTheme,
+                    onLockNow = onLockNow
+                )
+
+                // Cabeçalho da tabela: Rede (SSID) | Senha | Olho Mestre
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.background)
+                        .border(1.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Todas as redes (${networks.size})", style = MaterialTheme.typography.titleLarge)
-                    IconButton(onClick = { revealAll = !revealAll }) {
-                        Icon(
-                            imageVector = if (revealAll) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                            contentDescription = "Mostrar/Ocultar todas"
-                        )
+                    Text(
+                        text = "Rede (SSID)",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1.3f)
+                    )
+                    Text(
+                        text = "Senha",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1.1f)
+                    )
+                    Box(
+                        modifier = Modifier.width(92.dp),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        TableActionCircle(
+                            active = revealAll,
+                            onClick = { revealAll = !revealAll }
+                        ) {
+                            Icon(
+                                imageVector = if (revealAll) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                contentDescription = "Exibir ou ocultar todas as senhas",
+                                tint = if (revealAll) {
+                                    if (darkTheme) Color(0xFF121823) else Color.White
+                                } else {
+                                    MaterialTheme.colorScheme.primary
+                                },
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
-                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                Spacer(modifier = Modifier.height(6.dp))
+
                 LazyColumn(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    items(networks, key = { it.id }) { net ->
-                        val isVisible = revealAll || (revealedIds[net.id] == true)
+                    itemsIndexed(networks, key = { _, item -> item.id }) { index, net ->
+                        val rowRevealed = revealedIds[net.id] == true
+                        val isVisible = revealAll || rowRevealed
+                        val rowBg = if (index % 2 == 0) {
+                            MaterialTheme.colorScheme.background
+                        } else {
+                            MaterialTheme.colorScheme.surface
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(rowBg)
                                 .clickable { onSelect(net) }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                .padding(horizontal = 8.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(net.ssid, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    text = when {
-                                        net.password.isEmpty() -> "(sem senha)"
-                                        isVisible -> net.password
-                                        else -> "••••••••"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                            }
-                            if (net.password.isNotEmpty()) {
-                                IconButton(onClick = { revealedIds[net.id] = !(revealedIds[net.id] ?: false) }) {
+                            Text(
+                                text = net.ssid,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1.3f)
+                                    .padding(end = 4.dp)
+                            )
+                            Text(
+                                text = when {
+                                    net.password.isEmpty() -> "(sem senha)"
+                                    isVisible -> net.password
+                                    else -> "••••••••"
+                                },
+                                fontSize = 12.5.sp,
+                                fontFamily = FontFamily.Monospace,
+                                color = if (isVisible) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .weight(1.1f)
+                                    .padding(end = 4.dp)
+                            )
+                            Row(
+                                modifier = Modifier.width(92.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                TableActionCircle(
+                                    active = rowRevealed,
+                                    onClick = { revealedIds[net.id] = !rowRevealed }
+                                ) {
                                     Icon(
                                         imageVector = if (isVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                        contentDescription = "Revelar"
+                                        contentDescription = "Mostrar ou ocultar senha",
+                                        tint = if (rowRevealed) {
+                                            if (darkTheme) Color(0xFF121823) else Color.White
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                        modifier = Modifier.size(15.dp)
                                     )
                                 }
-                            }
-                            IconButton(onClick = { onEdit(net) }) {
-                                Icon(Icons.Default.Edit, contentDescription = "Editar")
-                            }
-                            IconButton(onClick = { onDelete(net) }) {
-                                Icon(Icons.Default.Delete, contentDescription = "Excluir", tint = MaterialTheme.colorScheme.error)
+                                TableActionCircle(
+                                    active = false,
+                                    onClick = { onEdit(net) }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Editar rede",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                                TableActionCircle(
+                                    active = false,
+                                    onClick = { onDelete(net) }
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = "Excluir rede",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                             }
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
-                Button(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
-                    Text("Fechar")
+
+                Spacer(modifier = Modifier.height(6.dp))
+                TextButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Fechar",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
                 }
             }
         }
@@ -1030,59 +1524,84 @@ private fun AllNetworksTableDialog(
 }
 
 @Composable
+private fun TableActionCircle(
+    active: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary),
+        modifier = Modifier.size(27.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
+        }
+    }
+}
+
+@Composable
 private fun SecuritySettingsDialog(
+    darkTheme: Boolean,
     flagSecure: Boolean,
     autoLockTimeout: AutoLockTimeout,
+    onLockNow: () -> Unit,
     onToggleFlagSecure: (Boolean) -> Unit,
     onSelectTimeout: (AutoLockTimeout) -> Unit,
     onDismiss: () -> Unit
 ) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Segurança & Auto-Bloqueio") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    ThemedBorderedDialog(
+        title = "Segurança & Auto-Bloqueio",
+        centerTitle = false,
+        darkTheme = darkTheme,
+        onLockNow = onLockNow,
+        onDismiss = onDismiss,
+        positiveText = "Concluir",
+        onPositive = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Bloquear capturas de tela", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Ativa FLAG_SECURE contra prints e miniaturas recentes.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = flagSecure, onCheckedChange = onToggleFlagSecure)
+            }
+            HorizontalDivider()
+            Text("Auto-bloqueio em segundo plano", fontWeight = FontWeight.SemiBold)
+            AutoLockTimeout.entries.forEach { option ->
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectTimeout(option) },
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Bloquear capturas de tela", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            "Ativa FLAG_SECURE contra prints e miniaturas recentes.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(checked = flagSecure, onCheckedChange = onToggleFlagSecure)
-                }
-                HorizontalDivider()
-                Text("Tempo para auto-bloqueio em segundo plano", fontWeight = FontWeight.SemiBold)
-                AutoLockTimeout.entries.forEach { option ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onSelectTimeout(option) },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = autoLockTimeout == option,
-                            onClick = { onSelectTimeout(option) }
-                        )
-                        Text(option.label)
-                    }
+                    RadioButton(
+                        selected = autoLockTimeout == option,
+                        onClick = { onSelectTimeout(option) }
+                    )
+                    Text(option.label)
                 }
             }
-        },
-        confirmButton = {
-            Button(onClick = onDismiss) { Text("Concluir") }
         }
-    )
+    }
 }
 
 @Composable
 private fun ChangePasswordDialog(
+    darkTheme: Boolean,
+    onLockNow: () -> Unit,
+    onOpenSecuritySettings: () -> Unit,
     onChangePassword: (String, String) -> Boolean,
     onDismiss: () -> Unit
 ) {
@@ -1091,57 +1610,50 @@ private fun ChangePasswordDialog(
     var confirm by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Alterar Senha Mestra") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = current,
-                    onValueChange = { current = it; error = null },
-                    label = { Text("Senha atual") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = next,
-                    onValueChange = { next = it; error = null },
-                    label = { Text("Nova senha (mín. 4 caracteres)") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = confirm,
-                    onValueChange = { confirm = it; error = null },
-                    label = { Text("Confirmar nova senha") },
-                    singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                if (error != null) {
-                    Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                }
+    ThemedBorderedDialog(
+        title = "Alterar senha",
+        centerTitle = false,
+        darkTheme = darkTheme,
+        onLockNow = onLockNow,
+        onDismiss = onDismiss,
+        negativeText = "Cancelar",
+        positiveText = "Salvar",
+        onPositive = {
+            val n = next.trim()
+            val c = confirm.trim()
+            when {
+                n.length < 4 -> error = "A nova senha deve ter pelo menos 4 caracteres."
+                n != c -> error = "A confirmação não confere."
+                !onChangePassword(current.trim(), n) -> error = "Senha atual incorreta."
+                else -> onDismiss()
             }
-        },
-        confirmButton = {
-            Button(onClick = {
-                val n = next.trim()
-                val c = confirm.trim()
-                when {
-                    n.length < 4 -> error = "A nova senha deve ter pelo menos 4 caracteres."
-                    n != c -> error = "A confirmação não confere."
-                    !onChangePassword(current.trim(), n) -> error = "Senha atual incorreta."
-                    else -> onDismiss()
-                }
-            }) { Text("Salvar") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
         }
-    )
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PillOutlinedInput(
+                value = current,
+                onValueChange = { current = it; error = null },
+                placeholder = "Senha atual",
+                isPassword = true
+            )
+            PillOutlinedInput(
+                value = next,
+                onValueChange = { next = it; error = null },
+                placeholder = "Nova senha (mín. 4 caracteres)",
+                isPassword = true
+            )
+            PillOutlinedInput(
+                value = confirm,
+                onValueChange = { confirm = it; error = null },
+                placeholder = "Confirmar nova senha",
+                isPassword = true
+            )
+            if (error != null) {
+                Text(error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+            TextButton(onClick = onOpenSecuritySettings) {
+                Text("Configurar bloqueio automático e FLAG_SECURE")
+            }
+        }
+    }
 }
