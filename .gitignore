@@ -1,0 +1,23 @@
+# Gradle & Android
+.gradle/
+build/
+*/build/
+local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Keystores & Secrets (NUNCA versionar chaves)
+*.jks
+*.keystore
+*.p12
+*.pfx
+key.properties
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+.DS_Store
