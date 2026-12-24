@@ -165,27 +165,32 @@ fun AboutScreenDialog(
             color = MaterialTheme.colorScheme.background
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Cabeçalho padrão Amsi72: apenas "Sobre" à esquerda e "X" vermelho à direita
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // Cabeçalho padrão do print anexo: barra elevada com "Sobre" à esquerda e "X" vermelho à direita
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = "Sobre",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Fechar",
-                            tint = Color(0xFFE53935),
-                            modifier = Modifier.size(28.dp)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Sobre",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface
                         )
+                        IconButton(onClick = onDismiss) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Fechar",
+                                tint = Color(0xFFE53935),
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
                     }
                 }
 
@@ -193,14 +198,14 @@ fun AboutScreenDialog(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.ic_about_logo),
                         contentDescription = "Logo WiFiDB",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(92.dp)
+                        modifier = Modifier.size(96.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -211,18 +216,34 @@ fun AboutScreenDialog(
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
-                        text = "Versão v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                        text = "Versão ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                         fontSize = 13.5.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.primary
                     )
 
                     Spacer(modifier = Modifier.height(18.dp))
 
-                    AboutActionRow(
-                        icon = Icons.Default.Code,
-                        label = "GitHub",
-                        onClick = { openExternalUrl(context, GITHUB_REPO_URL) }
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { openExternalUrl(context, GITHUB_REPO_URL) }
+                            .padding(vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_github),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(16.dp))
+                        Text(
+                            text = "GitHub",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
                     AboutActionRow(
                         icon = Icons.Default.Email,
                         label = "Enviar sugestão ou erro",
@@ -284,7 +305,7 @@ fun AboutScreenDialog(
                         Icon(
                             imageVector = if (changelogExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                             contentDescription = "Expandir novidades da versão",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            tint = MaterialTheme.colorScheme.primary
                         )
                     }
 
@@ -296,7 +317,7 @@ fun AboutScreenDialog(
                         ) {
                             ChangelogEntry(
                                 version = "v${BuildConfig.VERSION_NAME}",
-                                notes = "• Atualização 100% interna pelo próprio app (sem abrir navegador), com barra de progresso e instalação direta.\n• Selo oficial AMSI72 atualizado com a imagem enviada."
+                                notes = "• Tela Sobre ajustada ao modelo enviado (barra superior, ícone GitHub, versão e seta na cor do tema e selo oficial '72).\n• Opção Configurações adicionada ao Menu reunindo Cores, Alterar senha, Segurança & Auto-Bloqueio e Excluir."
                             )
                         }
                     }

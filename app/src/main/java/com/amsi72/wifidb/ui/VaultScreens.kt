@@ -138,6 +138,7 @@ fun VaultHomeScreen(
     var showSecuritySettings by remember { mutableStateOf(false) }
     var showChangePassDialog by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
+    var showSettingsMenu by remember { mutableStateOf(false) }
     var showColorsDialog by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
@@ -427,9 +428,7 @@ fun VaultHomeScreen(
                 "Listar",
                 "Exportar",
                 "Backup",
-                "Cores",
-                "Alterar senha",
-                "Excluir",
+                "Configurações",
                 "Apoiar o projeto",
                 "Sobre"
             ),
@@ -443,14 +442,39 @@ fun VaultHomeScreen(
                     0 -> showAllNetworksDialog = true
                     1 -> showExportDialog = true
                     2 -> showBackupMenu = true
-                    3 -> showColorsDialog = true
-                    4 -> showChangePassDialog = true
-                    5 -> showDeleteAllConfirm = true
-                    6 -> showSupportDialog = true
-                    7 -> showAboutDialog = true
+                    3 -> showSettingsMenu = true
+                    4 -> showSupportDialog = true
+                    5 -> showAboutDialog = true
                 }
             },
             onDismiss = { showMenu = false }
+        )
+    }
+
+    if (showSettingsMenu) {
+        OptionListPillDialog(
+            title = "Configurações",
+            darkTheme = state.darkTheme,
+            options = listOf(
+                "Cores",
+                "Alterar senha",
+                "Segurança & Auto-Bloqueio",
+                "Excluir"
+            ),
+            onLockNow = {
+                showSettingsMenu = false
+                onLockNow()
+            },
+            onSelect = { index ->
+                showSettingsMenu = false
+                when (index) {
+                    0 -> showColorsDialog = true
+                    1 -> showChangePassDialog = true
+                    2 -> showSecuritySettings = true
+                    3 -> showDeleteAllConfirm = true
+                }
+            },
+            onDismiss = { showSettingsMenu = false }
         )
     }
 
