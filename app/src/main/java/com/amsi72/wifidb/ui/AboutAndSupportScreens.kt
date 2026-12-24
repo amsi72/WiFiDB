@@ -41,21 +41,27 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,7 +82,10 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.amsi72.wifidb.BuildConfig
 import com.amsi72.wifidb.R
+import com.amsi72.wifidb.update.ReleaseInfo
+import com.amsi72.wifidb.update.UpdateChecker
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val GITHUB_REPO_URL = "https://github.com/amsi72/WiFiDB"
 private const val GITHUB_RELEASES_URL = "https://github.com/amsi72/WiFiDB/releases/latest"
@@ -116,7 +125,36 @@ fun AboutScreenDialog(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var changelogExpanded by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var downloadingUpdate by remember { mutableStateOf(false) }
+    var downloadProgress by remember { mutableFloatStateOf(0f) }
+    var availableRelease by remember { mutableStateOf<ReleaseInfo?>(null) }
+    var updateStatusText by remember { mutableStateOf<String?>(null) }
+
+    val startUpdateCheck = {
+        if (!checkingUpdate && !downloadingUpdate) {
+            checkingUpdate = true
+            scope.launch {
+                UpdateChecker.checkLatestRelease()
+                    .onSuccess { info ->
+                        checkingUpdate = false
+                        if (info.isNewer && !info.apkDownloadUrl.isNullOrBlank()) {
+                            availableRelease = info
+                        } else if (info.isNewer) {
+                            updateStatusText = "Nova versão v${info.versionTag} encontrada, mas sem arquivo APK anexado."
+                        } else {
+                            updateStatusText = "Você já está na versão mais recente (v${BuildConfig.VERSION_NAME})."
+                        }
+                    }
+                    .onFailure { err ->
+                        checkingUpdate = false
+                        updateStatusText = "Não foi possível verificar atualizações: ${err.message ?: "verifique sua conexão"}"
+                    }
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -222,8 +260,8 @@ fun AboutScreenDialog(
 
                     AboutActionRow(
                         icon = Icons.Default.SystemUpdate,
-                        label = "Verificar atualização",
-                        onClick = { openExternalUrl(context, GITHUB_RELEASES_URL) }
+                        label = if (checkingUpdate) "Verificando atualização..." else "Verificar atualização",
+                        onClick = startUpdateCheck
                     )
 
                     Spacer(modifier = Modifier.height(6.dp))
@@ -258,7 +296,7 @@ fun AboutScreenDialog(
                         ) {
                             ChangelogEntry(
                                 version = "v${BuildConfig.VERSION_NAME}",
-                                notes = "• Tela Sobre alinhada exatamente ao padrão visual da família AMSI72 (logo com fundo transparente, ícones/chave na cor do tema e selo oficial '72).\n• Tela Cores com temas prontos (Saturno Órbita, Grafite, AMOLED e Claro) e personalização em tempo real.\n• APK único assinado para atualizações diretas sem precisar desinstalar."
+                                notes = "• Atualização 100% interna pelo próprio app (sem abrir navegador), com barra de progresso e instalação direta.\n• Selo oficial AMSI72 atualizado com a imagem enviada."
                             )
                         }
                     }
@@ -303,6 +341,91 @@ fun AboutScreenDialog(
                 }
             }
         }
+    }
+
+    if (updateStatusText != null) {
+        AlertDialog(
+            onDismissRequest = { updateStatusText = null },
+            title = { Text("Atualização") },
+            text = { Text(updateStatusText!!) },
+            confirmButton = {
+                Button(onClick = { updateStatusText = null }) {
+                    Text("OK")
+                }
+            }
+        )
+    }
+
+    availableRelease?.let { release ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!downloadingUpdate) availableRelease = null
+            },
+            title = { Text("Nova versão v${release.versionTag}") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (downloadingUpdate) {
+                        Text("Baixando atualização...")
+                        LinearProgressIndicator(
+                            progress = { downloadProgress },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Text(
+                            text = "${(downloadProgress * 100).toInt()}%",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        Text(
+                            text = release.notes.ifBlank {
+                                "Uma nova versão do WiFiDB está disponível para instalação direta pelo app."
+                            }
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                if (!downloadingUpdate) {
+                    Button(onClick = {
+                        val url = release.apkDownloadUrl ?: return@Button
+                        if (!UpdateChecker.canRequestPackageInstalls(context)) {
+                            UpdateChecker.openInstallPermissionSettings(context)
+                            Toast.makeText(
+                                context,
+                                "Permita instalar apps desconhecidos e toque em Atualizar novamente.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@Button
+                        }
+                        downloadingUpdate = true
+                        downloadProgress = 0f
+                        scope.launch {
+                            UpdateChecker.downloadAndInstallApk(
+                                context = context,
+                                url = url,
+                                onProgress = { p -> downloadProgress = p }
+                            ).onSuccess {
+                                downloadingUpdate = false
+                                availableRelease = null
+                            }.onFailure { err ->
+                                downloadingUpdate = false
+                                availableRelease = null
+                                updateStatusText = "Falha ao baixar/instalar atualização: ${err.message ?: "erro desconhecido"}"
+                            }
+                        }
+                    }) {
+                        Text("Atualizar agora")
+                    }
+                }
+            },
+            dismissButton = {
+                if (!downloadingUpdate) {
+                    TextButton(onClick = { availableRelease = null }) {
+                        Text("Depois")
+                    }
+                }
+            }
+        )
     }
 }
 
