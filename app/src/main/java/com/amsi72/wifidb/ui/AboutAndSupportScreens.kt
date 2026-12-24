@@ -161,10 +161,8 @@ fun AboutScreenDialog(
                     Image(
                         painter = painterResource(id = R.drawable.ic_about_logo),
                         contentDescription = "Logo WiFiDB",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(86.dp)
-                            .clip(RoundedCornerShape(22.dp))
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.size(92.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
@@ -180,7 +178,7 @@ fun AboutScreenDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
                     AboutActionRow(
                         icon = Icons.Default.Code,
@@ -202,7 +200,7 @@ fun AboutScreenDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onToggleAutoCheckUpdates(!autoCheckUpdates) }
-                            .padding(vertical = 12.dp),
+                            .padding(vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -216,7 +214,7 @@ fun AboutScreenDialog(
                             checked = autoCheckUpdates,
                             onCheckedChange = onToggleAutoCheckUpdates,
                             colors = SwitchDefaults.colors(
-                                checkedTrackColor = Color(0xFF2979FF),
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
                                 checkedThumbColor = Color.White
                             )
                         )
@@ -235,7 +233,7 @@ fun AboutScreenDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { changelogExpanded = !changelogExpanded }
-                            .padding(vertical = 16.dp),
+                            .padding(vertical = 14.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -256,18 +254,18 @@ fun AboutScreenDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 14.dp)
+                                .padding(bottom = 12.dp)
                         ) {
                             ChangelogEntry(
                                 version = "v${BuildConfig.VERSION_NAME}",
-                                notes = "• Nova tela Cores com temas prontos (Saturno Órbita, Grafite, AMOLED e Claro) e personalização das cores do app.\n• Tela Sobre ajustada no padrão da família com logo compacta e novidades da versão atual.\n• Atualizações mantendo compatibilidade e assinatura estável quando o keystore está configurado nos Secrets."
+                                notes = "• Tela Sobre alinhada exatamente ao padrão visual da família AMSI72 (logo com fundo transparente, ícones/chave na cor do tema e selo oficial '72).\n• Tela Cores com temas prontos (Saturno Órbita, Grafite, AMOLED e Claro) e personalização em tempo real.\n• APK único assinado para atualizações diretas sem precisar desinstalar."
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Badge circular '72 + rodapé oficial Amsi72
+                    // Selo circular oficial '72 + rodapé AMSI72
                     Amsi72FooterBadge()
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -324,7 +322,7 @@ private fun AboutActionRow(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = Color(0xFF2979FF),
+            tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(22.dp)
         )
         Spacer(modifier = Modifier.width(16.dp))
@@ -364,27 +362,14 @@ private fun ChangelogEntry(version: String, notes: String) {
 
 @Composable
 private fun Amsi72FooterBadge() {
-    Box(
+    Image(
+        painter = painterResource(id = R.drawable.amsi72),
+        contentDescription = "Selo AMSI72",
+        contentScale = ContentScale.Fit,
         modifier = Modifier
-            .size(72.dp)
+            .size(76.dp)
             .clip(CircleShape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFF1E88E5), Color(0xFF00ACC1), Color(0xFFFBC02D))
-                )
-            )
-            .padding(4.dp)
-            .clip(CircleShape)
-            .background(Color(0xFF0F294A)),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = "'72",
-            fontSize = 26.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = Color(0xFFFFB74D)
-        )
-    }
+    )
 }
 
 @Composable

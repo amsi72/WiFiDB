@@ -317,9 +317,7 @@ fun AppLogoBadge() {
     androidx.compose.foundation.Image(
         painter = androidx.compose.ui.res.painterResource(id = com.amsi72.wifidb.R.drawable.ic_about_logo),
         contentDescription = "Logo WiFiDB",
-        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-        modifier = Modifier
-            .size(84.dp)
-            .clip(RoundedCornerShape(22.dp))
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+        modifier = Modifier.size(88.dp)
     )
 }

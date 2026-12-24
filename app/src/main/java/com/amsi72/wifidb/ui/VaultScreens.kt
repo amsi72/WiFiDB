@@ -246,10 +246,8 @@ fun VaultHomeScreen(
                         Image(
                             painter = androidx.compose.ui.res.painterResource(id = com.amsi72.wifidb.R.drawable.ic_about_logo),
                             contentDescription = "Logo WiFiDB",
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                            modifier = Modifier.size(52.dp)
                         )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
