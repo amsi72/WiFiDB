@@ -122,6 +122,7 @@ fun VaultHomeScreen(
     onDismissDuplicate: () -> Unit,
     onChangePassword: (String, String) -> Boolean,
     onSetFlagSecure: (Boolean) -> Unit,
+    onSetAutoCheckUpdates: (Boolean) -> Unit,
     onSetAutoLockTimeout: (AutoLockTimeout) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -135,6 +136,7 @@ fun VaultHomeScreen(
     var showSecuritySettings by remember { mutableStateOf(false) }
     var showChangePassDialog by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
+    var showSupportDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var pendingDeleteNetwork by remember { mutableStateOf<WifiNetwork?>(null) }
 
@@ -238,26 +240,14 @@ fun VaultHomeScreen(
                             .align(Alignment.Center)
                             .padding(top = 30.dp, bottom = 8.dp)
                     ) {
-                        Box(
+                        Image(
+                            painter = androidx.compose.ui.res.painterResource(id = com.amsi72.wifidb.R.drawable.ic_about_logo),
+                            contentDescription = "Logo WiFiDB",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Shield,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(30.dp)
-                            )
-                            Icon(
-                                imageVector = Icons.Default.Wifi,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(14.dp)
-                            )
-                        }
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
                         Spacer(modifier = Modifier.width(10.dp))
                         Text(
                             text = "WiFiDB",
@@ -438,6 +428,7 @@ fun VaultHomeScreen(
                 "Backup",
                 "Alterar senha",
                 "Excluir",
+                "Apoiar o projeto",
                 "Sobre"
             ),
             onLockNow = {
@@ -452,7 +443,8 @@ fun VaultHomeScreen(
                     2 -> showBackupMenu = true
                     3 -> showChangePassDialog = true
                     4 -> showDeleteAllConfirm = true
-                    5 -> showAboutDialog = true
+                    5 -> showSupportDialog = true
+                    6 -> showAboutDialog = true
                 }
             },
             onDismiss = { showMenu = false }
@@ -778,50 +770,16 @@ fun VaultHomeScreen(
         )
     }
 
+    if (showSupportDialog) {
+        SupportScreenDialog(onDismiss = { showSupportDialog = false })
+    }
+
     if (showAboutDialog) {
-        ThemedBorderedDialog(
-            title = "Sobre",
-            centerTitle = true,
-            darkTheme = state.darkTheme,
-            onLockNow = {
-                showAboutDialog = false
-                onLockNow()
-            },
-            onDismiss = { showAboutDialog = false },
-            negativeText = "Segurança",
-            onNegative = {
-                showAboutDialog = false
-                showSecuritySettings = true
-            },
-            positiveText = "OK",
-            onPositive = { showAboutDialog = false }
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                AppLogoBadge()
-                Text("WiFiDB", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    text = "Versão ${BuildConfig.VERSION_NAME}",
-                    color = MaterialTheme.colorScheme.primary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                Text(
-                    text = "Cofre offline seguro com criptografia local via Android Keystore (AES-256-GCM).",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Criado por Amsi72 - © Todos os Direitos Reservados",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.labelMedium,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
+        AboutScreenDialog(
+            autoCheckUpdates = state.autoCheckUpdates,
+            onToggleAutoCheckUpdates = onSetAutoCheckUpdates,
+            onDismiss = { showAboutDialog = false }
+        )
     }
 }
 

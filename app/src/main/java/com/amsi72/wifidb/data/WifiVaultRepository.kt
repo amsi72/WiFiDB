@@ -100,6 +100,9 @@ class WifiVaultRepository(context: Context) {
     fun isFlagSecureEnabled(): Boolean = prefs.getBoolean(KEY_FLAG_SECURE, true)
     fun setFlagSecureEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_FLAG_SECURE, enabled).apply()
 
+    fun isAutoCheckUpdatesEnabled(): Boolean = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
+    fun setAutoCheckUpdatesEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, enabled).apply()
+
     fun getAutoLockTimeout(): AutoLockTimeout =
         AutoLockTimeout.fromName(prefs.getString(KEY_AUTO_LOCK, AutoLockTimeout.SECONDS_30.name))
 
@@ -343,5 +346,6 @@ class WifiVaultRepository(context: Context) {
         private const val KEY_DARK_THEME = "dark_theme"
         private const val KEY_FLAG_SECURE = "flag_secure"
         private const val KEY_AUTO_LOCK = "auto_lock_timeout"
+        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
     }
 }

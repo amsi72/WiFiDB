@@ -24,6 +24,7 @@ data class WiFiDBUiState(
     val isUnlocked: Boolean = false,
     val darkTheme: Boolean = false,
     val flagSecure: Boolean = true,
+    val autoCheckUpdates: Boolean = true,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.SECONDS_30,
     val networks: List<WifiNetwork> = emptyList(),
     val searchQuery: String = "",
@@ -43,6 +44,7 @@ class WiFiDBViewModel(application: Application) : AndroidViewModel(application) 
             isPasswordConfigured = repo.isPasswordConfigured(),
             darkTheme = repo.isDarkTheme(),
             flagSecure = repo.isFlagSecureEnabled(),
+            autoCheckUpdates = repo.isAutoCheckUpdatesEnabled(),
             autoLockTimeout = repo.getAutoLockTimeout()
         )
     )
@@ -144,6 +146,11 @@ class WiFiDBViewModel(application: Application) : AndroidViewModel(application) 
     fun setFlagSecure(enabled: Boolean) {
         repo.setFlagSecureEnabled(enabled)
         _uiState.update { it.copy(flagSecure = enabled) }
+    }
+
+    fun setAutoCheckUpdates(enabled: Boolean) {
+        repo.setAutoCheckUpdatesEnabled(enabled)
+        _uiState.update { it.copy(autoCheckUpdates = enabled) }
     }
 
     fun setAutoLockTimeout(timeout: AutoLockTimeout) {

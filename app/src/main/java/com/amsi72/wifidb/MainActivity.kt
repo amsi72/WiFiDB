@@ -194,6 +194,7 @@ class MainActivity : FragmentActivity() {
                             onDismissDuplicate = viewModel::dismissDuplicateCandidate,
                             onChangePassword = viewModel::changeMasterPassword,
                             onSetFlagSecure = viewModel::setFlagSecure,
+                            onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                             onSetAutoLockTimeout = viewModel::setAutoLockTimeout
                         )
 

@@ -314,24 +314,12 @@ private fun RowOrTextReset(
 
 @Composable
 fun AppLogoBadge() {
-    Box(
+    androidx.compose.foundation.Image(
+        painter = androidx.compose.ui.res.painterResource(id = com.amsi72.wifidb.R.drawable.ic_about_logo),
+        contentDescription = "Logo WiFiDB",
+        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
         modifier = Modifier
-            .size(72.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primaryContainer),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.Shield,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(46.dp)
-        )
-        Icon(
-            imageVector = Icons.Default.Wifi,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(22.dp)
-        )
-    }
+            .size(84.dp)
+            .clip(RoundedCornerShape(22.dp))
+    )
 }
