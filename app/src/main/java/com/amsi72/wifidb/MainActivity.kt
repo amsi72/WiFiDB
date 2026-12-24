@@ -144,7 +144,7 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            WiFiDBTheme(darkTheme = state.darkTheme) {
+            WiFiDBTheme(config = state.themeConfig) {
                 when {
                     !state.isPasswordConfigured -> {
                         SetupPasswordScreen(onSetupComplete = viewModel::setupInitialPassword)
@@ -195,7 +195,9 @@ class MainActivity : FragmentActivity() {
                             onChangePassword = viewModel::changeMasterPassword,
                             onSetFlagSecure = viewModel::setFlagSecure,
                             onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
-                            onSetAutoLockTimeout = viewModel::setAutoLockTimeout
+                            onSetAutoLockTimeout = viewModel::setAutoLockTimeout,
+                            onApplyThemePreset = viewModel::applyThemePreset,
+                            onUpdateThemeConfig = viewModel::updateThemeConfig
                         )
 
                         if (showCameraScanner) {

@@ -12,6 +12,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
@@ -36,7 +39,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PrivacyTip
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
@@ -156,30 +158,29 @@ fun AboutScreenDialog(
                         .padding(horizontal = 20.dp, vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(modifier = Modifier.height(6.dp))
                     Image(
                         painter = painterResource(id = R.drawable.ic_about_logo),
                         contentDescription = "Logo WiFiDB",
                         contentScale = ContentScale.Crop,
                         modifier = Modifier
-                            .size(96.dp)
-                            .clip(RoundedCornerShape(24.dp))
+                            .size(86.dp)
+                            .clip(RoundedCornerShape(22.dp))
                     )
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "WiFiDB",
-                        fontSize = 26.sp,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Versão v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
 
-                    Spacer(modifier = Modifier.height(22.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     AboutActionRow(
                         icon = Icons.Default.Code,
@@ -239,14 +240,14 @@ fun AboutScreenDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Histórico de Versões",
+                            text = "Novidades da versão",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Icon(
                             imageVector = if (changelogExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                            contentDescription = "Expandir histórico",
+                            contentDescription = "Expandir novidades da versão",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -255,25 +256,16 @@ fun AboutScreenDialog(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = 14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(bottom = 14.dp)
                         ) {
                             ChangelogEntry(
-                                version = "v1.2.0",
-                                notes = "Novo ícone realista (escudo + Wi-Fi + anéis), telas Sobre e Apoiar o projeto no padrão Amsi72 e publicação de APK único no GitHub Actions."
-                            )
-                            ChangelogEntry(
-                                version = "v1.1.0",
-                                notes = "Interface alinhada à estrutura com Menu, tabela Todas as redes, Editar rede e cadeado de bloqueio imediato destacado."
-                            )
-                            ChangelogEntry(
-                                version = "v1.0.0",
-                                notes = "Recriação em Kotlin + Jetpack Compose com Android Keystore (AES-256-GCM), PBKDF2, Biometria, CameraX QR Scanner e backup criptografado."
+                                version = "v${BuildConfig.VERSION_NAME}",
+                                notes = "• Nova tela Cores com temas prontos (Saturno Órbita, Grafite, AMOLED e Claro) e personalização das cores do app.\n• Tela Sobre ajustada no padrão da família com logo compacta e novidades da versão atual.\n• Atualizações mantendo compatibilidade e assinatura estável quando o keystore está configurado nos Secrets."
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(16.dp))
 
                     // Badge circular '72 + rodapé oficial Amsi72
                     Amsi72FooterBadge()
@@ -635,7 +627,7 @@ fun SupportScreenDialog(
                                     .height(48.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.OpenInNew,
+                                    imageVector = Icons.AutoMirrored.Filled.OpenInNew,
                                     contentDescription = null,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -657,6 +649,166 @@ fun SupportScreenDialog(
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+fun ColorsScreenDialog(
+    config: WifiThemeConfig,
+    onApplyPreset: (WifiThemePreset) -> Unit,
+    onUpdateConfig: (WifiThemeConfig) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Cabeçalho padrão CalcFloat: "Cores" à esquerda + seta voltar à direita
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Cores",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    IconButton(onClick = onDismiss) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Voltar",
+                            tint = MaterialTheme.colorScheme.onBackground
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 18.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp)
+                ) {
+                    // Presets horizontais (Saturno Órbita, Grafite, AMOLED, Claro)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        WifiThemePreset.entries.forEach { preset ->
+                            val selected = config.preset == preset
+                            Surface(
+                                onClick = { onApplyPreset(preset) },
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(preset.surfaceHex),
+                                border = BorderStroke(
+                                    width = if (selected) 2.dp else 1.dp,
+                                    color = if (selected) Color(0xFFFFB74D) else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(preset.dotHex))
+                                    )
+                                    Text(
+                                        text = preset.label,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp,
+                                        color = if (preset.isDark) Color(0xFFEDF2F7) else Color(0xFF131B26)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    ColorSwatchRow(
+                        title = "Fundo da tela",
+                        swatches = WifiThemeConfig.backgroundSwatches,
+                        selectedHex = config.backgroundHex,
+                        onSelect = { onUpdateConfig(config.copy(backgroundHex = it)) }
+                    )
+
+                    ColorSwatchRow(
+                        title = "Cards e diálogos",
+                        swatches = WifiThemeConfig.surfaceSwatches,
+                        selectedHex = config.surfaceHex,
+                        onSelect = { onUpdateConfig(config.copy(surfaceHex = it)) }
+                    )
+
+                    ColorSwatchRow(
+                        title = "Destaque e bordas",
+                        swatches = WifiThemeConfig.accentSwatches,
+                        selectedHex = config.accentHex,
+                        onSelect = { onUpdateConfig(config.copy(accentHex = it)) }
+                    )
+
+                    ColorSwatchRow(
+                        title = "Cadeado de bloqueio",
+                        swatches = WifiThemeConfig.lockSwatches,
+                        selectedHex = config.lockHex,
+                        onSelect = { onUpdateConfig(config.copy(lockHex = it)) }
+                    )
+
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColorSwatchRow(
+    title: String,
+    swatches: List<Long>,
+    selectedHex: Long,
+    onSelect: (Long) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            text = title,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onBackground
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            swatches.forEach { hex ->
+                val isSelected = selectedHex == hex
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(Color(hex))
+                        .border(
+                            width = if (isSelected) 3.dp else 1.dp,
+                            color = if (isSelected) Color(0xFFFFB74D) else Color.White.copy(alpha = 0.25f),
+                            shape = CircleShape
+                        )
+                        .clickable { onSelect(hex) }
+                )
             }
         }
     }

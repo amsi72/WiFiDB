@@ -123,7 +123,9 @@ fun VaultHomeScreen(
     onChangePassword: (String, String) -> Boolean,
     onSetFlagSecure: (Boolean) -> Unit,
     onSetAutoCheckUpdates: (Boolean) -> Unit,
-    onSetAutoLockTimeout: (AutoLockTimeout) -> Unit
+    onSetAutoLockTimeout: (AutoLockTimeout) -> Unit,
+    onApplyThemePreset: (WifiThemePreset) -> Unit,
+    onUpdateThemeConfig: (WifiThemeConfig) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showAddChoices by remember { mutableStateOf(false) }
@@ -136,6 +138,7 @@ fun VaultHomeScreen(
     var showSecuritySettings by remember { mutableStateOf(false) }
     var showChangePassDialog by remember { mutableStateOf(false) }
     var showDeleteAllConfirm by remember { mutableStateOf(false) }
+    var showColorsDialog by remember { mutableStateOf(false) }
     var showSupportDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var pendingDeleteNetwork by remember { mutableStateOf<WifiNetwork?>(null) }
@@ -426,6 +429,7 @@ fun VaultHomeScreen(
                 "Listar",
                 "Exportar",
                 "Backup",
+                "Cores",
                 "Alterar senha",
                 "Excluir",
                 "Apoiar o projeto",
@@ -441,10 +445,11 @@ fun VaultHomeScreen(
                     0 -> showAllNetworksDialog = true
                     1 -> showExportDialog = true
                     2 -> showBackupMenu = true
-                    3 -> showChangePassDialog = true
-                    4 -> showDeleteAllConfirm = true
-                    5 -> showSupportDialog = true
-                    6 -> showAboutDialog = true
+                    3 -> showColorsDialog = true
+                    4 -> showChangePassDialog = true
+                    5 -> showDeleteAllConfirm = true
+                    6 -> showSupportDialog = true
+                    7 -> showAboutDialog = true
                 }
             },
             onDismiss = { showMenu = false }
@@ -770,6 +775,15 @@ fun VaultHomeScreen(
         )
     }
 
+    if (showColorsDialog) {
+        ColorsScreenDialog(
+            config = state.themeConfig,
+            onApplyPreset = onApplyThemePreset,
+            onUpdateConfig = onUpdateThemeConfig,
+            onDismiss = { showColorsDialog = false }
+        )
+    }
+
     if (showSupportDialog) {
         SupportScreenDialog(onDismiss = { showSupportDialog = false })
     }
@@ -810,9 +824,10 @@ private fun HighlightedLockButton(
     size: Dp,
     onClick: () -> Unit
 ) {
-    val bgColor = if (darkTheme) Color(0xFFFFC107) else Color(0xFF1565C0)
-    val borderColor = if (darkTheme) Color(0xFFFFEE58) else Color(0xFF64B5F6)
-    val iconTint = if (darkTheme) Color(0xFF121823) else Color.White
+    val bgColor = LocalWifiLockColor.current
+    val isLightBg = (bgColor.red * 0.299f + bgColor.green * 0.587f + bgColor.blue * 0.114f) > 0.58f
+    val borderColor = if (isLightBg) Color(0xFFFFEE58) else MaterialTheme.colorScheme.primary
+    val iconTint = if (isLightBg) Color(0xFF121823) else Color.White
 
     Surface(
         onClick = onClick,

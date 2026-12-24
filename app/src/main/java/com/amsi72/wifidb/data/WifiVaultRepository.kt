@@ -97,6 +97,35 @@ class WifiVaultRepository(context: Context) {
     fun isDarkTheme(): Boolean = prefs.getBoolean(KEY_DARK_THEME, false)
     fun setDarkTheme(dark: Boolean) = prefs.edit().putBoolean(KEY_DARK_THEME, dark).apply()
 
+    fun getThemeConfig(): com.amsi72.wifidb.ui.WifiThemeConfig {
+        val defaultPreset = if (isDarkTheme()) {
+            com.amsi72.wifidb.ui.WifiThemePreset.SATURNO_ORBITA
+        } else {
+            com.amsi72.wifidb.ui.WifiThemePreset.CLARO
+        }
+        val preset = com.amsi72.wifidb.ui.WifiThemePreset.fromName(
+            prefs.getString(KEY_THEME_PRESET, defaultPreset.name)
+        )
+        return com.amsi72.wifidb.ui.WifiThemeConfig(
+            preset = preset,
+            backgroundHex = prefs.getLong(KEY_THEME_BG, preset.backgroundHex),
+            surfaceHex = prefs.getLong(KEY_THEME_SURFACE, preset.surfaceHex),
+            accentHex = prefs.getLong(KEY_THEME_ACCENT, preset.accentHex),
+            lockHex = prefs.getLong(KEY_THEME_LOCK, preset.lockHex)
+        )
+    }
+
+    fun setThemeConfig(config: com.amsi72.wifidb.ui.WifiThemeConfig) {
+        prefs.edit()
+            .putBoolean(KEY_DARK_THEME, config.isDark)
+            .putString(KEY_THEME_PRESET, config.preset.name)
+            .putLong(KEY_THEME_BG, config.backgroundHex)
+            .putLong(KEY_THEME_SURFACE, config.surfaceHex)
+            .putLong(KEY_THEME_ACCENT, config.accentHex)
+            .putLong(KEY_THEME_LOCK, config.lockHex)
+            .apply()
+    }
+
     fun isFlagSecureEnabled(): Boolean = prefs.getBoolean(KEY_FLAG_SECURE, true)
     fun setFlagSecureEnabled(enabled: Boolean) = prefs.edit().putBoolean(KEY_FLAG_SECURE, enabled).apply()
 
@@ -347,5 +376,10 @@ class WifiVaultRepository(context: Context) {
         private const val KEY_FLAG_SECURE = "flag_secure"
         private const val KEY_AUTO_LOCK = "auto_lock_timeout"
         private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+        private const val KEY_THEME_PRESET = "theme_preset"
+        private const val KEY_THEME_BG = "theme_bg"
+        private const val KEY_THEME_SURFACE = "theme_surface"
+        private const val KEY_THEME_ACCENT = "theme_accent"
+        private const val KEY_THEME_LOCK = "theme_lock"
     }
 }

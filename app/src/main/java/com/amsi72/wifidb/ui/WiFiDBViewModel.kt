@@ -23,6 +23,7 @@ data class WiFiDBUiState(
     val isPasswordConfigured: Boolean = false,
     val isUnlocked: Boolean = false,
     val darkTheme: Boolean = false,
+    val themeConfig: WifiThemeConfig = WifiThemeConfig.fromPreset(WifiThemePreset.CLARO),
     val flagSecure: Boolean = true,
     val autoCheckUpdates: Boolean = true,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.SECONDS_30,
@@ -40,13 +41,16 @@ data class WiFiDBUiState(
 class WiFiDBViewModel(application: Application) : AndroidViewModel(application) {
     private val repo = WifiVaultRepository(application)
     private val _uiState = MutableStateFlow(
-        WiFiDBUiState(
-            isPasswordConfigured = repo.isPasswordConfigured(),
-            darkTheme = repo.isDarkTheme(),
-            flagSecure = repo.isFlagSecureEnabled(),
-            autoCheckUpdates = repo.isAutoCheckUpdatesEnabled(),
-            autoLockTimeout = repo.getAutoLockTimeout()
-        )
+        repo.getThemeConfig().let { savedTheme ->
+            WiFiDBUiState(
+                isPasswordConfigured = repo.isPasswordConfigured(),
+                darkTheme = savedTheme.isDark,
+                themeConfig = savedTheme,
+                flagSecure = repo.isFlagSecureEnabled(),
+                autoCheckUpdates = repo.isAutoCheckUpdatesEnabled(),
+                autoLockTimeout = repo.getAutoLockTimeout()
+            )
+        }
     )
     val uiState: StateFlow<WiFiDBUiState> = _uiState.asStateFlow()
 
@@ -138,9 +142,21 @@ class WiFiDBViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun toggleDarkTheme() {
-        val next = !_uiState.value.darkTheme
-        repo.setDarkTheme(next)
-        _uiState.update { it.copy(darkTheme = next) }
+        val nextPreset = if (_uiState.value.themeConfig.isDark) {
+            WifiThemePreset.CLARO
+        } else {
+            WifiThemePreset.SATURNO_ORBITA
+        }
+        applyThemePreset(nextPreset)
+    }
+
+    fun applyThemePreset(preset: WifiThemePreset) {
+        updateThemeConfig(WifiThemeConfig.fromPreset(preset))
+    }
+
+    fun updateThemeConfig(config: WifiThemeConfig) {
+        repo.setThemeConfig(config)
+        _uiState.update { it.copy(darkTheme = config.isDark, themeConfig = config) }
     }
 
     fun setFlagSecure(enabled: Boolean) {
