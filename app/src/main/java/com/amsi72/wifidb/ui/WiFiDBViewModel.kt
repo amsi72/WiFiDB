@@ -19,6 +19,13 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 
+data class NearbyWifiNetwork(
+    val ssid: String,
+    val levelDbm: Int,
+    val security: WifiSecurity,
+    val isSaved: Boolean = false
+)
+
 data class WiFiDBUiState(
     val isPasswordConfigured: Boolean = false,
     val isUnlocked: Boolean = false,
@@ -28,6 +35,9 @@ data class WiFiDBUiState(
     val autoCheckUpdates: Boolean = true,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.SECONDS_30,
     val networks: List<WifiNetwork> = emptyList(),
+    val nearbyNetworks: List<NearbyWifiNetwork> = emptyList(),
+    val isScanningWifi: Boolean = false,
+    val hasScannedWifi: Boolean = false,
     val searchQuery: String = "",
     val selectedNetwork: WifiNetwork? = null,
     val scannedNetworkPendingConfirm: WifiNetwork? = null,
@@ -176,6 +186,29 @@ class WiFiDBViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateSearchQuery(query: String) {
         _uiState.update { it.copy(searchQuery = query) }
+    }
+
+    fun setScanningWifi(scanning: Boolean) {
+        _uiState.update { it.copy(isScanningWifi = scanning) }
+    }
+
+    fun updateNearbyScanResults(results: List<NearbyWifiNetwork>, statusMessage: String? = null) {
+        val savedSet = _uiState.value.networks.map { it.ssid.lowercase() }.toSet()
+        val tagged = results
+            .map { it.copy(isSaved = savedSet.contains(it.ssid.lowercase())) }
+            .sortedWith(compareByDescending<NearbyWifiNetwork> { it.isSaved }.thenByDescending { it.levelDbm })
+        _uiState.update {
+            it.copy(
+                nearbyNetworks = tagged,
+                isScanningWifi = false,
+                hasScannedWifi = true,
+                statusMessage = statusMessage
+            )
+        }
+    }
+
+    fun clearNearbyScan() {
+        _uiState.update { it.copy(nearbyNetworks = emptyList(), hasScannedWifi = false, isScanningWifi = false) }
     }
 
     fun selectNetwork(network: WifiNetwork?) {
@@ -435,9 +468,13 @@ class WiFiDBViewModel(application: Application) : AndroidViewModel(application) 
         message: String
     ) {
         val sorted = list.sortedBy { it.ssid.lowercase() }
+        val savedSet = sorted.map { it.ssid.lowercase() }.toSet()
         _uiState.update {
             it.copy(
                 networks = sorted,
+                nearbyNetworks = it.nearbyNetworks
+                    .map { near -> near.copy(isSaved = savedSet.contains(near.ssid.lowercase())) }
+                    .sortedWith(compareByDescending<NearbyWifiNetwork> { n -> n.isSaved }.thenByDescending { n -> n.levelDbm }),
                 selectedNetwork = selected,
                 duplicateCandidate = null,
                 scannedNetworkPendingConfirm = null

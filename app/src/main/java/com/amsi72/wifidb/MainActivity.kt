@@ -1,14 +1,26 @@
 package com.amsi72.wifidb
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiManager
+import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
 import android.os.Bundle
 import android.os.PersistableBundle
+import android.provider.Settings
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -37,7 +49,9 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.amsi72.wifidb.data.WifiNetwork
+import com.amsi72.wifidb.data.WifiSecurity
 import com.amsi72.wifidb.ui.AuthScreen
+import com.amsi72.wifidb.ui.NearbyWifiNetwork
 import com.amsi72.wifidb.ui.QrScannerDialog
 import com.amsi72.wifidb.ui.SetupPasswordScreen
 import com.amsi72.wifidb.ui.VaultHomeScreen
@@ -100,6 +114,25 @@ class MainActivity : FragmentActivity() {
     ) { uri ->
         if (uri != null) {
             viewModel.readBackup(uri)
+        }
+    }
+
+    private var activeWifiReceiver: BroadcastReceiver? = null
+    private var activeNetworkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private val wifiPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        val hasLocation = grants[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            grants[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (hasLocation) {
+            performWifiScan()
+        } else {
+            Toast.makeText(
+                this,
+                "Permissão de localização necessária para vasculhar redes Wi-Fi.",
+                Toast.LENGTH_LONG
+            ).show()
         }
     }
 
@@ -197,7 +230,10 @@ class MainActivity : FragmentActivity() {
                             onSetAutoCheckUpdates = viewModel::setAutoCheckUpdates,
                             onSetAutoLockTimeout = viewModel::setAutoLockTimeout,
                             onApplyThemePreset = viewModel::applyThemePreset,
-                            onUpdateThemeConfig = viewModel::updateThemeConfig
+                            onUpdateThemeConfig = viewModel::updateThemeConfig,
+                            onScanWifi = ::requestWifiScan,
+                            onClearWifiScan = viewModel::clearNearbyScan,
+                            onConnectWifi = ::connectToWifi
                         )
 
                         if (showCameraScanner) {
@@ -266,6 +302,7 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
+        unregisterActiveWifiReceiver()
         ProcessLifecycleOwner.get().lifecycle.removeObserver(processObserver)
         super.onDestroy()
     }
@@ -360,5 +397,180 @@ class MainActivity : FragmentActivity() {
             "wifidb_backup_protegido_$tag.json"
         }
         createBackupLauncher.launch(name)
+    }
+
+    private fun requestWifiScan() {
+        val needed = mutableListOf<String>()
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+            needed.add(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.NEARBY_WIFI_DEVICES) != PackageManager.PERMISSION_GRANTED
+        ) {
+            needed.add(Manifest.permission.NEARBY_WIFI_DEVICES)
+        }
+        if (needed.isNotEmpty()) {
+            wifiPermissionLauncher.launch(needed.toTypedArray())
+        } else {
+            performWifiScan()
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun performWifiScan() {
+        val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        if (wifiManager == null) {
+            Toast.makeText(this, "Serviço Wi-Fi indisponível.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!wifiManager.isWifiEnabled) {
+            Toast.makeText(this, "Ative o Wi-Fi para vasculhar redes.", Toast.LENGTH_LONG).show()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startActivity(Intent(Settings.Panel.ACTION_WIFI))
+            } else {
+                startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            }
+            return
+        }
+        val locationManager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+        val isLocationOn = locationManager?.let {
+            it.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                it.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        } ?: false
+        if (!isLocationOn) {
+            Toast.makeText(this, "Ative a Localização (GPS) para o Android liberar a varredura Wi-Fi.", Toast.LENGTH_LONG).show()
+            startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+            return
+        }
+
+        unregisterActiveWifiReceiver()
+        viewModel.setScanningWifi(true)
+
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                unregisterActiveWifiReceiver()
+                val results = readWifiScanResults(wifiManager)
+                val msg = if (results.isEmpty()) "Nenhuma rede visível encontrada." else null
+                viewModel.updateNearbyScanResults(results, msg)
+            }
+        }
+        activeWifiReceiver = receiver
+        val filter = IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(receiver, filter)
+        }
+
+        val started = try {
+            wifiManager.startScan()
+        } catch (_: Exception) {
+            false
+        }
+        if (!started) {
+            unregisterActiveWifiReceiver()
+            val cached = readWifiScanResults(wifiManager)
+            val msg = if (cached.isNotEmpty()) {
+                "Exibindo último resultado (limite do sistema Android)."
+            } else {
+                "Não foi possível iniciar a varredura agora."
+            }
+            viewModel.updateNearbyScanResults(cached, msg)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    @Suppress("DEPRECATION")
+    private fun readWifiScanResults(wifiManager: WifiManager): List<NearbyWifiNetwork> {
+        val raw = try {
+            wifiManager.scanResults
+        } catch (_: Exception) {
+            emptyList()
+        }
+        val bySsid = linkedMapOf<String, NearbyWifiNetwork>()
+        for (sr in raw) {
+            val ssid = sr.SSID?.trim().orEmpty()
+            if (ssid.isEmpty()) continue
+            val sec = parseSecurityFromCapabilities(sr.capabilities)
+            val candidate = NearbyWifiNetwork(
+                ssid = ssid,
+                levelDbm = sr.level,
+                security = sec
+            )
+            val existing = bySsid[ssid.lowercase(Locale.ROOT)]
+            if (existing == null || candidate.levelDbm > existing.levelDbm) {
+                bySsid[ssid.lowercase(Locale.ROOT)] = candidate
+            }
+        }
+        return bySsid.values.toList()
+    }
+
+    private fun parseSecurityFromCapabilities(caps: String?): WifiSecurity {
+        val upper = caps?.uppercase(Locale.ROOT).orEmpty()
+        return when {
+            upper.contains("SAE") || upper.contains("WPA3") -> WifiSecurity.WPA3
+            upper.contains("WPA") || upper.contains("RSN") -> WifiSecurity.WPA_WPA2
+            upper.contains("WEP") -> WifiSecurity.WEP
+            else -> WifiSecurity.OPEN
+        }
+    }
+
+    private fun connectToWifi(network: WifiNetwork) {
+        if (network.password.isNotEmpty()) {
+            copyPasswordSecurely(network)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && network.security != WifiSecurity.WEP) {
+            try {
+                val specifierBuilder = WifiNetworkSpecifier.Builder().setSsid(network.ssid)
+                if (network.security == WifiSecurity.WPA3 && network.password.isNotEmpty()) {
+                    specifierBuilder.setWpa3Passphrase(network.password)
+                } else if (network.security != WifiSecurity.OPEN && network.password.isNotEmpty()) {
+                    specifierBuilder.setWpa2Passphrase(network.password)
+                }
+                val request = NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .setNetworkSpecifier(specifierBuilder.build())
+                    .build()
+
+                val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                if (cm != null) {
+                    activeNetworkCallback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+                    val cb = object : ConnectivityManager.NetworkCallback() {
+                        override fun onAvailable(net: Network) {
+                            runOnUiThread {
+                                Toast.makeText(this@MainActivity, "Conectado a \"${network.ssid}\"!", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+
+                        override fun onUnavailable() {
+                            runOnUiThread {
+                                Toast.makeText(this@MainActivity, "Não foi possível conectar a \"${network.ssid}\". Senha copiada.", Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                    activeNetworkCallback = cb
+                    cm.requestNetwork(request, cb)
+                    return
+                }
+            } catch (_: Exception) {
+                // Fallback abaixo
+            }
+        }
+        Toast.makeText(this, "Senha copiada. Selecione \"${network.ssid}\" nas configurações de Wi-Fi.", Toast.LENGTH_LONG).show()
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startActivity(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+            } else {
+                startActivity(Intent(Settings.ACTION_WIFI_SETTINGS))
+            }
+        } catch (_: Exception) { }
+    }
+
+    private fun unregisterActiveWifiReceiver() {
+        activeWifiReceiver?.let {
+            runCatching { unregisterReceiver(it) }
+            activeWifiReceiver = null
+        }
     }
 }

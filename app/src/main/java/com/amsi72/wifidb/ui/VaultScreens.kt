@@ -35,6 +35,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
@@ -43,12 +44,18 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiLock
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -125,7 +132,10 @@ fun VaultHomeScreen(
     onSetAutoCheckUpdates: (Boolean) -> Unit,
     onSetAutoLockTimeout: (AutoLockTimeout) -> Unit,
     onApplyThemePreset: (WifiThemePreset) -> Unit,
-    onUpdateThemeConfig: (WifiThemeConfig) -> Unit
+    onUpdateThemeConfig: (WifiThemeConfig) -> Unit,
+    onScanWifi: () -> Unit,
+    onClearWifiScan: () -> Unit,
+    onConnectWifi: (WifiNetwork) -> Unit
 ) {
     var showMenu by remember { mutableStateOf(false) }
     var showAddChoices by remember { mutableStateOf(false) }
@@ -225,16 +235,86 @@ fun VaultHomeScreen(
                         .fillMaxWidth()
                         .padding(top = 14.dp, bottom = 12.dp)
                 ) {
-                    CircleOutlinedIconButton(
-                        onClick = { showMenu = true },
-                        contentDescription = "Menu de opções",
-                        modifier = Modifier.align(Alignment.TopStart)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Menu,
-                            contentDescription = "Menu",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
+                    Box(modifier = Modifier.align(Alignment.TopStart)) {
+                        CircleOutlinedIconButton(
+                            onClick = { showMenu = true },
+                            contentDescription = "Menu de opções"
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.MoreVert,
+                                contentDescription = "Menu",
+                                tint = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                            modifier = Modifier.width(220.dp)
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Cores", fontWeight = FontWeight.Medium) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Palette,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showColorsDialog = true
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            DropdownMenuItem(
+                                text = { Text("Configurações", fontWeight = FontWeight.Medium) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Settings,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showSettingsMenu = true
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            DropdownMenuItem(
+                                text = { Text("Apoiar o projeto", fontWeight = FontWeight.Medium) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.FavoriteBorder,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showSupportDialog = true
+                                }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                            DropdownMenuItem(
+                                text = { Text("Sobre", fontWeight = FontWeight.Medium) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Info,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    showAboutDialog = true
+                                }
+                            )
+                        }
                     }
 
                     Row(
@@ -306,10 +386,11 @@ fun VaultHomeScreen(
                         .padding(top = 6.dp, bottom = 10.dp)
                 )
 
-                // Botão centralizado "Adicionar Rede"
-                Box(
+                // Botões centralizados: "Adicionar Rede" e "Vasculhar redes"
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedButton(
                         onClick = { showAddChoices = true },
@@ -319,20 +400,47 @@ fun VaultHomeScreen(
                             containerColor = MaterialTheme.colorScheme.surface,
                             contentColor = MaterialTheme.colorScheme.onSurface
                         ),
-                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 8.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
                         modifier = Modifier.height(40.dp)
                     ) {
                         Text(
                             text = "Adicionar Rede",
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
                         )
+                    }
+
+                    Button(
+                        onClick = onScanWifi,
+                        enabled = !state.isScanningWifi,
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                        modifier = Modifier.height(40.dp)
+                    ) {
+                        if (state.isScanningWifi) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Buscando...", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.Wifi,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Vasculhar redes", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Cadeado circular destacado centralizado logo abaixo de "Adicionar Rede"
+                // Cadeado circular destacado centralizado logo abaixo dos botões
                 Box(
                     modifier = Modifier.fillMaxWidth(),
                     contentAlignment = Alignment.Center
@@ -346,7 +454,7 @@ fun VaultHomeScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Resultados da pesquisa
+                // Resultados da pesquisa OU redes próximas vasculhadas
                 if (state.searchQuery.trim().isNotEmpty()) {
                     if (filteredNetworks.isEmpty()) {
                         Text(
@@ -414,41 +522,180 @@ fun VaultHomeScreen(
                             }
                         }
                     }
+                } else if (state.hasScannedWifi) {
+                    val revealedScanPasswords = remember { mutableStateMapOf<String, Boolean>() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val savedCount = state.nearbyNetworks.count { it.isSaved }
+                        Text(
+                            text = "Redes próximas: ${state.nearbyNetworks.size} ($savedCount salvas)",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold
+                        )
+                        TextButton(onClick = onClearWifiScan) {
+                            Text("Limpar", fontSize = 12.5.sp)
+                        }
+                    }
+
+                    if (state.nearbyNetworks.isEmpty()) {
+                        Text(
+                            text = "Nenhuma rede Wi-Fi visível no momento.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp),
+                            textAlign = TextAlign.Center
+                        )
+                    } else {
+                        LazyColumn(
+                            contentPadding = PaddingValues(bottom = 24.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            itemsIndexed(state.nearbyNetworks, key = { _, item -> "scan_${item.ssid.lowercase()}" }) { _, near ->
+                                val matched = state.networks.firstOrNull { it.ssid.equals(near.ssid, ignoreCase = true) }
+                                val isRevealed = revealedScanPasswords[near.ssid] == true
+
+                                Card(
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                                    border = BorderStroke(
+                                        width = if (matched != null) 1.5.dp else 1.dp,
+                                        color = if (matched != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            if (matched != null) {
+                                                onSelectNetwork(matched)
+                                            } else {
+                                                editingNetwork = WifiNetwork(
+                                                    ssid = near.ssid,
+                                                    security = near.security
+                                                )
+                                                showEditForm = true
+                                            }
+                                        }
+                                ) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(
+                                                imageVector = if (matched != null) Icons.Default.WifiLock else Icons.Default.Wifi,
+                                                contentDescription = null,
+                                                tint = if (matched != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = near.ssid,
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "${near.security.label} • ${near.levelDbm} dBm" + if (matched != null) " • Salva no cofre" else "",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = if (matched != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                            if (matched == null) {
+                                                OutlinedButton(
+                                                    onClick = {
+                                                        editingNetwork = WifiNetwork(
+                                                            ssid = near.ssid,
+                                                            security = near.security
+                                                        )
+                                                        showEditForm = true
+                                                    },
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                                    modifier = Modifier.height(34.dp)
+                                                ) {
+                                                    Text("+ Cadastrar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+
+                                        if (matched != null) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(MaterialTheme.colorScheme.background)
+                                                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = when {
+                                                        matched.password.isEmpty() -> "(sem senha)"
+                                                        isRevealed -> matched.password
+                                                        else -> "••••••••"
+                                                    },
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 13.sp,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (matched.password.isNotEmpty()) {
+                                                    IconButton(
+                                                        onClick = { revealedScanPasswords[near.ssid] = !isRevealed },
+                                                        modifier = Modifier.size(32.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = if (isRevealed) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                                            contentDescription = "Mostrar ou ocultar senha",
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                    IconButton(
+                                                        onClick = { onCopyPassword(matched) },
+                                                        modifier = Modifier.size(32.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.ContentCopy,
+                                                            contentDescription = "Copiar senha",
+                                                            tint = MaterialTheme.colorScheme.primary,
+                                                            modifier = Modifier.size(18.dp)
+                                                        )
+                                                    }
+                                                }
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Button(
+                                                    onClick = { onConnectWifi(matched) },
+                                                    shape = RoundedCornerShape(999.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 0.dp),
+                                                    modifier = Modifier.height(32.dp)
+                                                ) {
+                                                    Text("Conectar", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
-
-    // Modal Menu (idêntico à estrutura enviada)
-    if (showMenu) {
-        OptionListPillDialog(
-            title = "Menu",
-            darkTheme = state.darkTheme,
-            options = listOf(
-                "Listar",
-                "Exportar",
-                "Backup",
-                "Configurações",
-                "Apoiar o projeto",
-                "Sobre"
-            ),
-            onLockNow = {
-                showMenu = false
-                onLockNow()
-            },
-            onSelect = { index ->
-                showMenu = false
-                when (index) {
-                    0 -> showAllNetworksDialog = true
-                    1 -> showExportDialog = true
-                    2 -> showBackupMenu = true
-                    3 -> showSettingsMenu = true
-                    4 -> showSupportDialog = true
-                    5 -> showAboutDialog = true
-                }
-            },
-            onDismiss = { showMenu = false }
-        )
     }
 
     if (showSettingsMenu) {
@@ -456,7 +703,9 @@ fun VaultHomeScreen(
             title = "Configurações",
             darkTheme = state.darkTheme,
             options = listOf(
-                "Cores",
+                "Listar",
+                "Exportar",
+                "Backup",
                 "Alterar senha",
                 "Segurança & Auto-Bloqueio",
                 "Excluir"
@@ -468,10 +717,12 @@ fun VaultHomeScreen(
             onSelect = { index ->
                 showSettingsMenu = false
                 when (index) {
-                    0 -> showColorsDialog = true
-                    1 -> showChangePassDialog = true
-                    2 -> showSecuritySettings = true
-                    3 -> showDeleteAllConfirm = true
+                    0 -> showAllNetworksDialog = true
+                    1 -> showExportDialog = true
+                    2 -> showBackupMenu = true
+                    3 -> showChangePassDialog = true
+                    4 -> showSecuritySettings = true
+                    5 -> showDeleteAllConfirm = true
                 }
             },
             onDismiss = { showSettingsMenu = false }
